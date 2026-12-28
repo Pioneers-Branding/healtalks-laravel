@@ -16,7 +16,7 @@ class BookingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['healtalks.demo_payments' => true, 'healtalks.razorpay.secret' => 'sec', 'healtalks.razorpay.webhook_secret' => 'whsec']);
+        config(['healtalks.online_payments' => true, 'healtalks.demo_payments' => true, 'healtalks.razorpay.secret' => 'sec', 'healtalks.razorpay.webhook_secret' => 'whsec']);
         $this->seed(SampleHoursSeeder::class);
     }
 
@@ -70,6 +70,50 @@ class BookingTest extends TestCase
         $this->assertNotContains('10:00', $this->getJson('/api/slots?t=tanya-chadha')->json('days')[$this->day()]);
         $this->book(['email' => 'b@example.com'])->assertStatus(409);
         $this->get("/booking/$order->token")->assertOk()->assertSee('Confirmed');
+    }
+
+    public function test_without_online_payments_a_booking_is_confirmed_at_once_and_not_counted_as_money(): void
+    {
+        config(['healtalks.online_payments' => false, 'healtalks.demo_payments' => false, 'healtalks.razorpay.secret' => null]);
+        $this->get('/book')->assertOk()->assertSee('Confirm booking')->assertDontSee('Razorpay')->assertDontSee('secure payment')->assertSee('pay anything now');
+
+        $r = $this->book(['plan' => 'p4', 'expected' => 5396])->assertOk()->assertJsonMissing(['order' => null]);
+        $order = Order::firstWhere('token', $r['token']);
+        $this->assertSame("booking/$order->token", $r['url']);
+        $this->assertSame('confirmed', $order->appointments()->sole()->status);
+        $this->assertSame([3, null, null], [$order->sessionsLeft(), $order->paid_at, $order->razorpay_order_id]);
+        $this->assertSame(today()->addDays(45)->toDateString(), $order->valid_until->toDateString());
+        $this->book(['email' => 'b@example.com'])->assertStatus(409);
+
+        $url = "/booking/$order->token";
+        $this->get($url)->assertOk()->assertSee('Confirmed')->assertSee('Nothing has been charged yet')->assertDontSee('Paid')->assertDontSee('refund');
+        $this->post("$url/refund")->assertSessionHas('error');
+        $this->post("$url/schedule", ['date' => $this->day(6), 'time' => '12:00'])->assertSessionHas('status');
+
+        $this->flushSession();
+        $this->actingAs($this->staff('admin'));
+        $this->get('/admin')->assertOk()->assertDontSee('5,396');
+        $this->get('/admin/payments')->assertOk()->assertSee('Fee not collected')->assertDontSee('Record a refund');
+        $this->get("/admin/clients/$order->id")->assertOk()->assertSee('not collected');
+        $this->put("/admin/payments/$order->id", ['amount' => 100, 'action' => 'refunded'])->assertSessionHas('error');
+        $this->assertStringContainsString('Not collected', $this->get('/admin/payments/export')->streamedContent());
+
+        // switched back on: new bookings need payment again, earlier ones stay as they were
+        config(['healtalks.online_payments' => true, 'healtalks.demo_payments' => true]);
+        $this->get('/book')->assertSee('Razorpay');
+        $this->assertSame('pending', Order::firstWhere('token', $this->book(['time' => '15:00'])->assertOk()['token'])->status);
+        $this->assertSame('paid', $order->fresh()->status);
+    }
+
+    public function test_unpaid_bookings_are_limited_per_connection(): void
+    {
+        config(['healtalks.online_payments' => false]);
+        foreach (['10:00', '11:00', '12:00', '14:00', '15:00'] as $time) {
+            $this->book(['time' => $time])->assertOk();
+        }
+        $this->book(['time' => '16:00'])->assertStatus(429);
+        $this->travel(61)->minutes();
+        $this->book(['time' => '16:00'])->assertOk();
     }
 
     public function test_bad_requests_are_refused(): void

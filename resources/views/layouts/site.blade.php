@@ -43,7 +43,7 @@
 
   @if ($interactive ?? false)
   @include('partials.catalog')
-  <script src="{{ asset('assets/js/app.js') }}"></script>
+  <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
   @endif
   <script src="{{ asset('assets/js/site.js') }}"></script>
 </body>

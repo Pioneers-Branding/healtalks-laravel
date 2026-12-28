@@ -280,7 +280,8 @@
       if (e.target.closest('[data-prev]') && !busy) { step = Math.max(0, step - 1); draw(); book.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     });
 
-    /* pay: the server holds the slot and sets the amount, Razorpay takes the payment, the server verifies it */
+    /* online payments off (HT.onlinePayments): the server confirms the booking at once and returns its page.
+       pay: the server holds the slot and sets the amount, Razorpay takes the payment, the server verifies it */
     var busy = false, last = '', msg = $('#bMsg'), form = $('#bForm');
     function say(text, err) { msg.hidden = !text; msg.className = 'msg' + (err ? ' err' : ''); msg.textContent = text || ''; }
     function free(text, err) { busy = false; say(text, err); draw(); }
@@ -308,12 +309,13 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault(); if (busy || !st.consent) return;
       var f = form.elements, client = { name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim() };
-      busy = true; draw(); say('Holding your slot…');
-      razorpayReady().catch(function (err) { return err; }).then(function (loadErr) {
+      busy = true; draw(); say(HT.onlinePayments ? 'Holding your slot…' : 'Confirming your booking…');
+      (HT.onlinePayments ? razorpayReady() : Promise.resolve()).catch(function (err) { return err; }).then(function (loadErr) {
         return post('book', {
           who: st.who, plan: isDisc() ? 'discovery' : st.plan, format: st.format, date: st.date, time: st.time, coupon: st.coupon ? HT.coupon.code : '',
           name: client.name, email: client.email, phone: client.phone, consent: st.consent, expected: price().total, replace: last
         }).then(function (o) {
+          if (o.url) { location.href = ROOT + o.url; return; }
           last = o.token;
           if (o.demo) return verify({ razorpay_order_id: o.order, razorpay_payment_id: 'demo' }, 0);
           if (loadErr) throw loadErr;

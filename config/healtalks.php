@@ -56,6 +56,10 @@ return [
     'max_holds_per_ip' => 5,
     'admin_email' => env('BOOKING_ADMIN_EMAIL', 'info@healtalks.co'),
 
+    // Off: bookings are confirmed at once and the fee is collected outside the website.
+    // On: clients pay through Razorpay before a booking is confirmed (needs the keys below).
+    'online_payments' => (bool) env('ONLINE_PAYMENTS', false),
+
     'razorpay' => [
         'key' => env('RAZORPAY_KEY_ID'),
         'secret' => env('RAZORPAY_KEY_SECRET'),

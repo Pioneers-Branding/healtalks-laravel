@@ -1,6 +1,7 @@
+@php($payOnline = config('healtalks.online_payments'))
 @extends('layouts.site', [
     'title' => 'Book a Session | Online Therapy at HealTalks',
-    'description' => 'Book online therapy at HealTalks: pick your therapist, choose a single 50-minute session or a package, select a slot and pay securely. From ₹1,499.',
+    'description' => 'Book online therapy at HealTalks: pick your therapist, choose a single 50-minute session or a package, '.(config('healtalks.online_payments') ? 'select a slot and pay securely' : 'and select a slot').'. From ₹1,499.',
     'interactive' => true,
 ])
 
@@ -10,7 +11,7 @@
       <div class="wrap">
         <span class="eyebrow">Book a session</span>
         <h1>Warm, confidential online therapy, <em>starting at ₹1,499</em></h1>
-        <p class="lead">Clinically led by Dr. Saachi Arora (PhD, M.Phil &middot; RCI-Registered Clinical Psychologist). Pick a therapist, then your session, a slot, and pay securely.</p>
+        <p class="lead">Clinically led by Dr. Saachi Arora (PhD, M.Phil &middot; RCI-Registered Clinical Psychologist). {{ $payOnline ? 'Pick a therapist, then your session, a slot, and pay securely.' : 'Pick a therapist, then your session and a slot.' }}</p>
         <div class="hero-facts"><span>20% off first session &middot; code WELCOME20</span><span>All sessions 50 minutes</span><span>No auto-renewals</span></div>
       </div>
     </section>
@@ -18,7 +19,7 @@
       <div class="wrap">
         <div class="book" id="bookFlow" style="scroll-margin-top:90px">
           <div>
-            <ol class="stepper"><li><i>1</i><span>Therapist</span></li><li><i>2</i><span>Session</span></li><li><i>3</i><span>Slot</span></li><li><i>4</i><span>Pay</span></li></ol>
+            <ol class="stepper"><li><i>1</i><span>Therapist</span></li><li><i>2</i><span>Session</span></li><li><i>3</i><span>Slot</span></li><li><i>4</i><span>{{ $payOnline ? 'Pay' : 'Details' }}</span></li></ol>
 
             <div class="bpanel" data-step="0">
               <h2>Who would you like to speak with?</h2>
@@ -36,14 +37,14 @@
 
             <div class="bpanel" data-step="2" hidden>
               <h2>Pick your slot</h2>
-              <p>These are the times open right now. Your slot is held for you while you pay.</p>
+              <p>These are the times open right now.{{ $payOnline ? ' Your slot is held for you while you pay.' : '' }}</p>
               <p class="msg err" id="bSlotMsg" role="alert" hidden></p>
               <div id="bCal"></div>
               <div class="bnav"><button class="btn btn-ghost" type="button" data-prev>Back</button><button class="btn btn-primary" type="button" data-next>Continue <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></button></div>
             </div>
 
             <div class="bpanel" data-step="3" hidden>
-              <h2>Your details and payment</h2>
+              <h2>{{ $payOnline ? 'Your details and payment' : 'Your details' }}</h2>
               <p>We send your confirmation and joining link to the email you enter here.</p>
               <form class="opts" id="bForm">
                 <div class="field"><label for="bName">Full name</label><input id="bName" name="name" type="text" autocomplete="name" minlength="2" maxlength="100" required></div>
@@ -52,10 +53,10 @@
                 <div class="field"><label for="bCoupon">Promo code</label><div class="coupon"><input id="bCoupon" type="text" placeholder="WELCOME20" autocomplete="off"><button class="btn btn-ghost" type="button" id="bCouponBtn">Apply</button></div></div>
                 <p class="msg" id="bCouponMsg" hidden></p>
                 <label class="check"><input type="checkbox" id="bConsent"><span><b style="color:var(--text)">Informed consent (DPDP).</b> I consent to HealTalks processing the personal details I share to schedule and deliver my sessions, in line with India's Digital Personal Data Protection standards. I understand that sessions are confidential and never recorded, that HealTalks is a non-emergency service, and I have read the <a class="textlink" href="{{ route('privacy') }}">privacy and confidentiality</a> page and the <a class="textlink" href="{{ route('fees') }}#policies">cancellation and refund policy</a>.</span></label>
-                <button class="btn btn-ghost" id="bPay" type="submit" disabled>Continue to secure payment <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></button>
+                <button class="btn btn-ghost" id="bPay" type="submit" disabled>{{ $payOnline ? 'Continue to secure payment' : 'Confirm booking' }} <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></button>
                 <p class="msg" id="bMsg" role="status" hidden></p>
                 <a class="btn btn-ghost" id="bWa" href="#" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-chat" /></svg> Ask a question on WhatsApp first</a>
-                <p class="note-box">Payment is handled securely by Razorpay. Your appointment is confirmed as soon as you pay. Reschedule or cancel free of charge up to 24 hours before your session.</p>
+                <p class="note-box">{{ $payOnline ? 'Payment is handled securely by Razorpay. Your appointment is confirmed as soon as you pay.' : 'You don\'t pay anything now. Your appointment is confirmed straight away, and our team will contact you about payment.' }} Reschedule or cancel free of charge up to 24 hours before your session.</p>
               </form>
               <div class="bnav"><button class="btn btn-ghost" type="button" data-prev>Back</button><span></span></div>
             </div>

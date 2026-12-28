@@ -22,10 +22,11 @@ class BookingMailer
             ($when
                 ? "Your appointment is confirmed.\n\nWith: ".Catalog::name($slug)."\nWhen: $when\nFormat: $o->format"
                 : 'We received your payment, but the time you chose was taken before the payment finished. Your session is safe: please use the link below to choose a new time.')
-            ."\nBooked: $o->plan_name\nPaid: ".Catalog::inr($o->amount)
+            ."\nBooked: $o->plan_name\n".($o->feeDue() ? 'Fee: '.Catalog::inr($o->amount).' (not paid yet: our team will contact you about payment)' : 'Paid: '.Catalog::inr($o->amount))
             .($o->valid_until ? "\nUse all $o->sessions sessions by: ".$o->valid_until->format('j M Y') : '')
             ."\n\nThe link to join will appear on your booking page. You can reschedule or cancel free of charge up to 24 hours before.");
-        $this->staff($slug, 'New booking: '.($when ?? 'time to be chosen'), $this->about($o, $slug)."\nBooked: $o->plan_name ($o->format)\nWhen: ".($when ?? 'client will choose a new time'));
+        $this->staff($slug, 'New booking: '.($when ?? 'time to be chosen'), $this->about($o, $slug)."\nBooked: $o->plan_name ($o->format)\nWhen: ".($when ?? 'client will choose a new time')
+            .($o->feeDue() ? "\nPayment: not collected on the website" : ''));
     }
 
     public function scheduled(Order $o, Appointment $a, ?string $was): void
@@ -37,13 +38,13 @@ class BookingMailer
 
     public function cancelledByClient(Order $o, Appointment $a): void
     {
-        $this->client($o, 'Your HealTalks appointment is cancelled', 'Your appointment on '.$a->when()." is cancelled.\nYour session is still available: you can choose a new time or ask for a refund from your booking page.");
+        $this->client($o, 'Your HealTalks appointment is cancelled', 'Your appointment on '.$a->when()." is cancelled.\nYour session is still available: you can choose a new time".($o->feeDue() ? '' : ' or ask for a refund').' from your booking page.');
         $this->staff($a->therapist_slug, 'Cancelled by client: '.$a->when(), $this->about($o, $a->therapist_slug));
     }
 
     public function cancelledByStaff(Order $o, Appointment $a): void
     {
-        $this->client($o, 'Your HealTalks appointment needs a new time', 'We are sorry: your appointment on '.$a->when()." had to be cancelled by our team.\nYour session is still available. Please choose a new time, or ask for a refund, from your booking page.");
+        $this->client($o, 'Your HealTalks appointment needs a new time', 'We are sorry: your appointment on '.$a->when()." had to be cancelled by our team.\nYour session is still available. Please choose a new time".($o->feeDue() ? '' : ', or ask for a refund,').' from your booking page.');
     }
 
     public function joiningLink(Order $o, Appointment $a): void

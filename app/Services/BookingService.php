@@ -13,7 +13,7 @@ class BookingService
 {
     public function __construct(private SlotService $slots, private Razorpay $razorpay, private BookingMailer $mail) {}
 
-    /** Hold the slot and open a Razorpay order. */
+    /** Hold the slot and open a Razorpay order. With online payments off, the booking is confirmed here instead. */
     public function start(array $b, string $ip): Order
     {
         $coupon = strtoupper($b['coupon'] ?? '');
@@ -26,8 +26,9 @@ class BookingService
             throw new BookingException($coupon.' is for a first session only. Please remove the code to continue.');
         }
         $ipHash = hash_hmac('sha256', $ip, config('app.key'));
+        $payOnline = config('healtalks.online_payments');
 
-        $order = DB::transaction(function () use ($b, $quote, $coupon, $ipHash) {
+        $order = DB::transaction(function () use ($b, $quote, $coupon, $ipHash, $payOnline) {
             // trying again: let go of the slot held by this browser's previous attempt
             if (! empty($b['replace'])) {
                 Appointment::where('status', 'held')->whereIn('order_id', Order::where('token', $b['replace'])->where('status', 'pending')->pluck('id'))->update(['status' => 'released']);
@@ -36,18 +37,32 @@ class BookingService
             if ($holds >= config('healtalks.max_holds_per_ip')) {
                 throw new BookingException('There are several unfinished bookings from your connection. Please wait 15 minutes and try again.', 429);
             }
+            // nothing is paid, so limit how many slots one connection can fill
+            if (! $payOnline && Order::where('ip_hash', $ipHash)->where('status', 'paid')->whereNull('paid_at')->where('created_at', '>', now()->subHour())->count() >= config('healtalks.max_holds_per_ip')) {
+                throw new BookingException('There are several new bookings from your connection. Please try again in an hour, or message us on WhatsApp.', 429);
+            }
 
             $slug = $this->slots->claim($quote['kind'] === 'discovery' ? Catalog::discoverySlugs() : [$b['who']], $b['date'], $b['time']);
             $order = Order::create($quote + [
                 'token' => bin2hex(random_bytes(20)), 'therapist_slug' => $slug, 'format' => $b['format'], 'coupon' => $coupon,
                 'client_name' => $b['name'], 'client_email' => $b['email'], 'client_phone' => $b['phone'], 'consent_at' => now(), 'ip_hash' => $ipHash,
-            ]);
+            ] + ($payOnline ? [] : [
+                // 'paid' makes the booking active; the empty paid_at keeps it out of the money received
+                'status' => 'paid', 'valid_until' => $quote['valid_days'] ? today()->addDays($quote['valid_days']) : null,
+            ]));
             $order->appointments()->create([
-                'therapist_slug' => $slug, 'starts_at' => $b['date'].' '.$b['time'].':00', 'status' => 'held', 'hold_expires_at' => now()->addMinutes(config('healtalks.hold_minutes')),
+                'therapist_slug' => $slug, 'starts_at' => $b['date'].' '.$b['time'].':00',
+                'status' => $payOnline ? 'held' : 'confirmed', 'hold_expires_at' => $payOnline ? now()->addMinutes(config('healtalks.hold_minutes')) : null,
             ]);
 
             return $order;
         });
+
+        if (! $payOnline) {
+            $this->mail->paid($order);
+
+            return $order;
+        }
 
         try {
             $order->update(['razorpay_order_id' => $this->razorpay->isDemo() ? 'demo_'.$order->token : $this->razorpay->createOrder($order->amount, 'HT-'.$order->id)]);
@@ -132,6 +147,9 @@ class BookingService
     {
         DB::transaction(function () use ($order) {
             $order = $this->lockPaid($order);
+            if ($order->feeDue()) {
+                throw new BookingException('No payment was made on the website for this booking. Please contact us about it.');
+            }
             if ($order->sessionsLeft() < 1) {
                 throw new BookingException('There are no unused sessions to refund.');
             }

@@ -13,7 +13,7 @@
   @else
     <a class="ad-tile" href="{{ route('admin.appointments', ['view' => 'past']) }}"><span>Completed this month</span><strong>{{ $completed }}</strong><small>sessions marked completed</small></a>
   @endif
-  <a class="ad-tile" href="{{ route('admin.clients') }}"><span>Waiting to schedule</span><strong>{{ $unscheduled }}</strong><small>paid {{ Str::plural('booking', $unscheduled) }} with sessions left</small></a>
+  <a class="ad-tile" href="{{ route('admin.clients') }}"><span>Waiting to schedule</span><strong>{{ $unscheduled }}</strong><small>{{ Str::plural('booking', $unscheduled) }} with sessions left</small></a>
 </div>
 
 <div class="ad-cols">

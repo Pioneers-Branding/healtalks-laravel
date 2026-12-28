@@ -70,6 +70,12 @@ class Order extends Model
         return 'https://wa.me/'.(strlen($this->client_phone) === 10 ? '91' : '').$this->client_phone;
     }
 
+    /** Booked while online payments were off: active, but the website has not received the fee. */
+    public function feeDue(): bool
+    {
+        return $this->status === 'paid' && ! $this->paid_at;
+    }
+
     public function sessionsUsed(): int
     {
         return $this->used_count ?? $this->appointments()->whereIn('status', Appointment::USES_SESSION)->count();

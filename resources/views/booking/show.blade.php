@@ -11,7 +11,8 @@
   <p><a class="btn btn-primary" href="{{ route('book') }}">Start a new booking</a></p>
 @else
   <h1>Hello {{ $order->client_name }}</h1>
-  <p>{{ $order->plan_name }} &middot; {{ $order->format }} &middot; {{ $order->status === 'refunded' ? 'Refunded' : 'Paid '.App\Support\Catalog::inr($order->amount) }}
+  <p>{{ $order->plan_name }} &middot; {{ $order->format }} &middot; {{ $order->status === 'refunded' ? 'Refunded' : ($order->feeDue() ? 'Fee ' : 'Paid ').App\Support\Catalog::inr($order->amount) }}
+    @if ($order->feeDue())<br>Nothing has been charged yet. Our team will contact you about payment.@endif
     @if ($order->valid_until)<br>Use your sessions by {{ $order->valid_until->format('j M Y') }}.@endif</p>
 
   @foreach ($appointments as $a)
@@ -28,7 +29,7 @@
       @if ($active && $a->canChange())
         <details><summary>Reschedule</summary>@include('booking.slot-form', ['button' => 'Move to this time', 'id' => $a->id])</details>
         <details><summary>Cancel</summary>
-          <p>Cancelling is free. You can then choose another time or ask for a refund.</p>
+          <p>Cancelling is free. You can then choose another time{{ $order->feeDue() ? '' : ' or ask for a refund' }}.</p>
           <form method="post" action="{{ route('booking.cancel', $order->token) }}">@csrf<input type="hidden" name="id" value="{{ $a->id }}"><button class="btn btn-ghost" type="submit">Cancel this appointment</button></form>
         </details>
       @elseif ($active && $a->starts_at->isFuture())
@@ -41,10 +42,12 @@
     <section class="bk-card">
       <h2>{{ $left }} {{ Str::plural('session', $left) }} to schedule</h2>
       <details><summary>Choose a time</summary>@include('booking.slot-form', ['button' => 'Book this time', 'id' => null])</details>
+      @unless ($order->feeDue())
       <details><summary>Ask for a refund</summary>
         <p>Refunds follow our <a class="textlink" href="{{ route('fees') }}#policies">cancellation and refund policy</a>. Once you ask, unused sessions can't be scheduled while we review it.</p>
         <form method="post" action="{{ route('booking.refund', $order->token) }}">@csrf<button class="btn btn-ghost" type="submit">Request a refund</button></form>
       </details>
+      @endunless
     </section>
   @elseif ($order->refund_requested_at && $order->status === 'paid')
     <p class="note-box">Your refund request is being reviewed.</p>
@@ -55,5 +58,5 @@
 
 @push('scripts')
   @include('partials.catalog')
-  <script src="{{ asset('assets/js/app.js') }}"></script>
+  <script src="{{ asset('assets/js/app.js') }}?v={{ filemtime(public_path('assets/js/app.js')) }}"></script>
 @endpush

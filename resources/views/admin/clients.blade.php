@@ -6,7 +6,7 @@
 @section('content')
 @include('admin.search', ['label' => 'Search clients'])
 @if ($clients->isEmpty())
-  <p class="bk-card">{{ $search !== '' ? 'No clients match "'.$search.'".' : 'No clients yet. They appear here after their first paid booking.' }}</p>
+  <p class="bk-card">{{ $search !== '' ? 'No clients match "'.$search.'".' : 'No clients yet. They appear here after their first booking.' }}</p>
 @else
 <div class="bk-card ad-flush"><table class="ad-table ad-stack"><thead><tr><th>Client</th><th>Therapist</th><th>Next session</th><th>Last session</th><th class="num">Completed</th><th class="num">To schedule</th></tr></thead>
   <tbody>

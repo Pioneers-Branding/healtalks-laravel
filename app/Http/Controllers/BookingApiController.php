@@ -80,6 +80,10 @@ class BookingApiController extends Controller
 
         $order = $this->bookings->start($check->validated(), (string) $request->ip());
 
+        if ($order->status === 'paid') { // online payments are off: nothing to pay here
+            return ['token' => $order->token, 'url' => 'booking/'.$order->token];
+        }
+
         return [
             'token' => $order->token, 'order' => $order->razorpay_order_id, 'amount' => $order->amount * 100,
             'key' => config('healtalks.razorpay.key'), 'demo' => $this->razorpay->isDemo(), 'holdSeconds' => config('healtalks.hold_minutes') * 60,

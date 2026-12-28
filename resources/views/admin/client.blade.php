@@ -9,15 +9,15 @@
 <div class="ad-tiles">
   <div class="ad-tile"><span>Next session</span><strong>{{ $next?->starts_at->format('j M') ?? 'None' }}</strong><small>{{ $next ? $next->starts_at->format('g:i a').' with '.$next->therapistName() : 'nothing booked' }}</small></div>
   <div class="ad-tile"><span>Completed</span><strong>{{ $done }}</strong><small>{{ $missed ? $missed.' missed' : 'none missed' }}</small></div>
-  <div class="ad-tile"><span>To schedule</span><strong>{{ $left }}</strong><small>paid {{ Str::plural('session', $left) }} not yet booked</small></div>
+  <div class="ad-tile"><span>To schedule</span><strong>{{ $left }}</strong><small>{{ Str::plural('session', $left) }} not yet booked</small></div>
 </div>
 
 <section class="bk-card"><h2>Bookings</h2>
   @foreach ($orders as $o)
     <div class="ad-order"><div><b>{{ $o->plan_name }}</b> with {{ Catalog::name($o->therapist_slug) }}
-        <small>{{ $o->paid_at?->format('j M Y') }} &middot; {{ $o->format }} &middot; {{ $o->sessionsUsed() }} of {{ $o->sessions }} used or booked{{ $o->valid_until ? ' · valid to '.$o->valid_until->format('j M Y') : '' }}</small></div>
+        <small>{{ ($o->paid_at ?? $o->created_at)->format('j M Y') }} &middot; {{ $o->format }} &middot; {{ $o->sessionsUsed() }} of {{ $o->sessions }} used or booked{{ $o->valid_until ? ' · valid to '.$o->valid_until->format('j M Y') : '' }}</small></div>
       @if ($o->status === 'refunded')<span class="bk-tag cancelled">Refunded</span>@elseif ($o->refund_requested_at)<span class="bk-tag no_show">Refund requested</span>@endif
-      @if ($admin)<div class="ad-right"><b>{{ Catalog::inr($o->amount) }}</b><a class="textlink" href="{{ route('booking.show', $o->token) }}" target="_blank" rel="noopener">Client's booking page</a></div>@endif</div>
+      @if ($admin)<div class="ad-right"><b>{{ Catalog::inr($o->amount) }}{{ $o->feeDue() ? ' (not collected)' : '' }}</b><a class="textlink" href="{{ route('booking.show', $o->token) }}" target="_blank" rel="noopener">Client's booking page</a></div>@endif</div>
   @endforeach
   @if ($admin)<p class="bk-muted">On the client's booking page you can schedule or move a session for them. It works exactly as if the client did it, and they are emailed.</p>@endif
 </section>

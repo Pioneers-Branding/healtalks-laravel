@@ -42,7 +42,7 @@ class PaymentController extends Controller
             $row(['Paid on', 'Client', 'Email', 'Phone', 'Therapist', 'Booked', 'Coupon', 'Amount (INR)', 'Sessions', 'Used or booked', 'Valid to', 'Status', 'Refunded (INR)', 'Refunded on', 'Razorpay ID']);
             foreach ($orders->lazy(200) as $o) {
                 $row([$o->paid_at?->format('Y-m-d H:i'), $o->client_name, $o->client_email, $o->client_phone, Catalog::name($o->therapist_slug), $o->plan_name, $o->coupon, $o->amount,
-                    $o->sessions, $o->sessionsUsed(), $o->valid_until?->toDateString(), $o->status === 'refunded' ? 'Refunded' : ($o->refund_requested_at ? 'Refund requested' : 'Paid'),
+                    $o->sessions, $o->sessionsUsed(), $o->valid_until?->toDateString(), $o->status === 'refunded' ? 'Refunded' : ($o->feeDue() ? 'Not collected' : ($o->refund_requested_at ? 'Refund requested' : 'Paid')),
                     $o->refund_amount, $o->refunded_at?->format('Y-m-d H:i'), $o->razorpay_payment_id]);
             }
             fclose($out);
@@ -71,6 +71,9 @@ class PaymentController extends Controller
         $decline = $request->input('action') === 'decline';
         DB::transaction(function () use ($request, $order, $decline) {
             $o = Order::whereKey($order->id)->where('status', 'paid')->lockForUpdate()->first() ?? throw new BookingException('That payment is not open any more.');
+            if ($o->feeDue()) {
+                throw new BookingException('No payment was received on the website for this booking.');
+            }
             if ($decline) {
                 $o->update(['refund_requested_at' => null]);
 
