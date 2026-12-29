@@ -1,0 +1,43 @@
+/* HealTalks — terms, privacy policy and refund policy (layouts/legal.blade.php) */
+.legal-hero h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); max-width: 22ch }
+
+.legal-grid { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: start }
+.legal-side { position: sticky; top: 100px; display: grid; gap: 18px; max-height: calc(100vh - 120px); overflow-y: auto }
+
+.legal-pages { display: grid; gap: 6px }
+.legal-pages a { padding: 10px 16px; border-radius: 14px; font-weight: 700; border: 1px solid var(--line); background: var(--paper) }
+.legal-pages a:hover { border-color: var(--teal-mid) }
+.legal-pages a[aria-current] { background: var(--teal); border-color: var(--teal); color: #fff }
+
+.legal-toc summary { font-weight: 800; cursor: pointer; padding: 6px 0 }
+.legal-toc ol { padding-left: 1.7em; font-size: .92rem; line-height: 1.45 }
+.legal-toc li { padding: 5px 0; color: var(--muted) }
+.legal-toc li.plain { list-style: none; margin-left: -1.7em }
+.legal-toc a:hover { text-decoration: underline }
+
+.legal-text { max-width: 78ch; overflow-wrap: anywhere }
+.legal-text h2 { font-size: clamp(1.35rem, 2.3vw, 1.75rem); line-height: 1.25; margin: 52px 0 16px; padding-top: 26px; border-top: 1px solid var(--line) }
+.legal-text h2:first-child { margin-top: 0; padding-top: 0; border-top: 0 }
+.legal-text h2 span { color: var(--orange-deep) }
+.legal-text p { margin: 0 0 16px }
+.legal-text ul { margin: 0 0 18px; padding-left: 1.4em }
+.legal-text li { margin-bottom: 10px; padding-left: 4px }
+.legal-text li::marker { color: var(--orange) }
+.legal-text li ul { margin: 10px 0 0; list-style: circle }
+.legal-text [id] { scroll-margin-top: 100px }
+
+.legal-alert { padding: clamp(20px, 3vw, 32px); border-radius: var(--r-md); background: #fbeae4; border: 1px solid var(--gold); margin-bottom: 52px }
+.legal-alert p { font-size: .92rem }
+.legal-alert > :last-child { margin-bottom: 0 }
+.legal-alert + h2 { margin-top: 0 }
+
+.legal-table { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper) }
+.legal-table table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: .9rem; line-height: 1.5; overflow-wrap: normal }
+.legal-table th, .legal-table td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line) }
+.legal-table thead { background: var(--sand) }
+.legal-table tbody tr:last-child > * { border-bottom: 0 }
+
+@media (max-width: 960px) {
+  .legal-grid { grid-template-columns: minmax(0, 1fr) }
+  .legal-side { position: static; max-height: none }
+}

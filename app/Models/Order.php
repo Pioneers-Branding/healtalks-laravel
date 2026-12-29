@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Catalog;
+use App\Support\Intake;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +15,10 @@ class Order extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['intake', 'guardian_token'];
+
     protected $casts = [
+        'intake' => 'encrypted:array', 'guardian_consent_at' => 'datetime',
         'sessions' => 'integer', 'valid_days' => 'integer', 'unit_fee' => 'integer', 'amount' => 'integer', 'refund_amount' => 'integer',
         'valid_until' => 'date:Y-m-d', 'consent_at' => 'datetime', 'paid_at' => 'datetime', 'refund_requested_at' => 'datetime', 'refunded_at' => 'datetime',
     ];
@@ -54,6 +58,7 @@ class Order extends Model
     public function scopeToSchedule(Builder $q): void
     {
         $q->where('orders.status', 'paid')->whereNull('refund_requested_at')
+            ->where(fn ($q) => $q->whereNull('guardian_token')->orWhereNotNull('guardian_consent_at'))
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', today()->toDateString()))
             ->whereRaw("sessions > (select count(*) from appointments where appointments.order_id = orders.id and appointments.status in ('confirmed', 'completed', 'no_show'))");
     }
@@ -70,10 +75,31 @@ class Order extends Model
         return 'https://wa.me/'.(strlen($this->client_phone) === 10 ? '91' : '').$this->client_phone;
     }
 
+    public function age(): ?int
+    {
+        return Intake::age($this->intake['dob'] ?? null);
+    }
+
+    /** The client is 14-17 and the guardian has not signed yet: nothing may be confirmed. */
+    public function awaitingConsent(): bool
+    {
+        return $this->guardian_token && ! $this->guardian_consent_at;
+    }
+
+    public function scopeNeedsConsent(Builder $q): void
+    {
+        $q->where('orders.status', 'paid')->whereNotNull('guardian_token')->whereNull('guardian_consent_at');
+    }
+
+    public function consentUrl(): string
+    {
+        return rtrim(config('app.url'), '/').route('consent.show', $this->guardian_token, false);
+    }
+
     /** Booked while online payments were off: active, but the website has not received the fee. */
     public function feeDue(): bool
     {
-        return $this->status === 'paid' && ! $this->paid_at;
+        return $this->status === 'paid' && ! $this->paid_at && $this->amount > 0;
     }
 
     public function sessionsUsed(): int
@@ -84,7 +110,7 @@ class Order extends Model
     /** Sessions paid for and not yet scheduled. */
     public function sessionsLeft(): int
     {
-        if ($this->status !== 'paid' || $this->refund_requested_at || ($this->valid_until && $this->valid_until->lt(today()))) {
+        if ($this->status !== 'paid' || $this->refund_requested_at || $this->awaitingConsent() || ($this->valid_until && $this->valid_until->lt(today()))) {
             return 0;
         }
 

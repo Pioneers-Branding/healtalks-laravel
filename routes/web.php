@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\TeamController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\GuardianConsentController;
 use App\Http\Controllers\OldUrlController;
 use App\Http\Middleware\PrivatePage;
 use Illuminate\Support\Facades\Route;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'pages.home')->name('home');
 foreach ([
     'about', 'book', 'contact', 'corporate-inquiry', 'faqs', 'fees', 'first-session', 'founder', 'join',
-    'online-therapy', 'privacy', 'resources', 'services', 'therapists', 'what-we-help-with',
+    'online-therapy', 'privacy', 'privacy-policy', 'refund-policy', 'resources', 'services', 'terms', 'therapists', 'what-we-help-with',
 ] as $page) {
     Route::view('/'.$page, 'pages.'.$page)->name($page);
 }
@@ -31,6 +32,12 @@ Route::middleware(PrivatePage::class)->controller(BookingController::class)->pre
     Route::post('/schedule', 'schedule')->name('schedule');
     Route::post('/cancel', 'cancel')->name('cancel');
     Route::post('/refund', 'refund')->name('refund');
+});
+
+/* Consent form for the guardian of a client aged 14-17, opened with the private link from their email */
+Route::middleware([PrivatePage::class, 'throttle:30,1'])->controller(GuardianConsentController::class)->prefix('consent/{order:guardian_token}')->name('consent.')->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::post('/', 'store')->name('store');
 });
 
 /* Staff dashboard */

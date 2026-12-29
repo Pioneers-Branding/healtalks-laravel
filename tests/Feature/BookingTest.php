@@ -24,7 +24,8 @@ class BookingTest extends TestCase
     {
         return $this->postJson('/api/book', $with + [
             'who' => 'tanya-chadha', 'plan' => 'single', 'format' => 'Video', 'date' => $this->day(), 'time' => '10:00', 'name' => 'Asha Rao',
-            'email' => 'asha@example.com', 'phone' => '+91 98765 43210', 'consent' => true, 'expected' => 1499, 'coupon' => '', 'replace' => '',
+            'email' => 'asha@example.com', 'phone' => '+91 98765 43210', 'consent' => true, 'consent_data' => true, 'expected' => 1499, 'coupon' => '', 'replace' => '',
+            'dob' => '1990-05-01', 'city' => 'Pune, Maharashtra', 'ec_name' => 'Kiran Rao', 'ec_relation' => 'Sibling', 'ec_phone' => '+91 90000 11111',
         ]);
     }
 
@@ -43,7 +44,7 @@ class BookingTest extends TestCase
 
     public function test_every_page_opens_and_old_addresses_redirect(): void
     {
-        foreach (['/', '/about', '/book', '/contact', '/corporate-inquiry', '/faqs', '/fees', '/first-session', '/founder', '/join', '/online-therapy', '/privacy', '/resources', '/services', '/therapists', '/what-we-help-with', '/therapists/saachi-arora', '/therapists/tanya-chadha', '/therapists/pavitra-somaiya', '/therapists/gaurav-ramani'] as $url) {
+        foreach (['/', '/about', '/book', '/contact', '/corporate-inquiry', '/faqs', '/fees', '/first-session', '/founder', '/join', '/online-therapy', '/privacy', '/privacy-policy', '/refund-policy', '/terms', '/resources', '/services', '/therapists', '/what-we-help-with', '/therapists/saachi-arora', '/therapists/tanya-chadha', '/therapists/pavitra-somaiya', '/therapists/gaurav-ramani'] as $url) {
             $this->get($url)->assertOk();
         }
         $this->get('/therapists/nobody')->assertNotFound();
@@ -105,6 +106,82 @@ class BookingTest extends TestCase
         $this->assertSame('paid', $order->fresh()->status);
     }
 
+    private function teen(array $with = []): array
+    {
+        return $with + ['dob' => today()->subYears(15)->toDateString(), 'g_name' => 'Meera Rao', 'g_relation' => 'Mother', 'g_email' => 'meera@example.com', 'g_phone' => '9000022222'];
+    }
+
+    public function test_details_are_encrypted_and_shown_to_the_right_staff(): void
+    {
+        config(['healtalks.online_payments' => false]);
+        $order = Order::firstWhere('token', $this->book($this->teen(['dob' => '1990-05-01']))->assertOk()['token']);
+        $this->assertSame('9000011111', $order->intake['ec_phone']);
+        $this->assertArrayNotHasKey('g_name', $order->intake); // an adult's booking keeps no guardian details
+        $this->assertStringNotContainsString('Kiran', \DB::table('orders')->value('intake'));
+        $this->actingAs($this->staff('doctor', 'tanya-chadha'))->get("/admin/clients/$order->id")->assertOk()->assertSee('Kiran Rao')->assertSee('Pune, Maharashtra');
+        $this->flushSession();
+        $this->actingAs($this->staff('doctor', 'pavitra-somaiya'))->get("/admin/clients/$order->id")->assertNotFound();
+    }
+
+    public function test_a_minor_is_confirmed_only_after_the_guardian_signs(): void
+    {
+        config(['healtalks.online_payments' => false]);
+        $this->book(['dob' => today()->subYears(14)->addDay()->toDateString()])->assertStatus(422);
+        $this->book(['dob' => today()->subYears(18)->addDay()->toDateString()])->assertStatus(422); // 17, no guardian given
+        $this->book($this->teen(['g_email' => 'asha@example.com']))->assertStatus(422);
+        $this->book($this->teen(['ec2_name' => 'Only a name']))->assertStatus(422);
+
+        $order = Order::firstWhere('token', $this->book($this->teen())->assertOk()['token']);
+        $a = $order->appointments()->sole();
+        $this->assertSame('held', $a->status);
+        $this->book(['email' => 'b@example.com'])->assertStatus(409); // the slot is kept
+        $url = "/booking/$order->token";
+        $this->get($url)->assertOk()->assertSee('not confirmed yet')->assertDontSee('to schedule')->assertDontSee($order->guardian_token);
+        $this->post("$url/schedule", ['date' => $this->day(6), 'time' => '12:00'])->assertSessionHas('error');
+        $mails = fn () => app('mailer')->getSymfonyTransport()->messages()->map(fn ($m) => $m->getOriginalMessage());
+        $sent = $mails()->first(fn ($m) => $m->getTo()[0]->getAddress() === 'meera@example.com');
+        $this->assertStringContainsString("/consent/$order->guardian_token", $sent->getTextBody());
+        $this->assertFalse($mails()->contains(fn ($m) => str_contains($m->getSubject(), 'is confirmed')));
+
+        $this->actingAs($this->staff('admin'));
+        $this->get('/admin')->assertOk()->assertSee('waiting for the guardian');
+        $this->get("/admin/clients/$order->id")->assertOk()->assertSee('Send consent form on WhatsApp');
+        $this->flushSession();
+        auth()->logout();
+
+        $form = "/consent/$order->guardian_token";
+        $this->get('/consent/'.str_repeat('a', 40))->assertNotFound();
+        $this->get($form)->assertOk()->assertSee('Asha Rao')->assertDontSee($order->token);
+        $this->post($form, ['signature' => 'Meera Rao'])->assertSessionHasErrors('authority');
+        $this->assertSame('held', $a->fresh()->status);
+        $this->post($form, ['signature' => 'Meera Rao', 'authority' => 1, 'agree' => 1])->assertSessionHas('status');
+        $this->assertSame('confirmed', $a->fresh()->status);
+        $this->assertSame('Meera Rao', $order->fresh()->intake['consent']['name']);
+        $this->get($form)->assertSee('Signed by Meera Rao');
+        $this->get($url)->assertSee('Confirmed')->assertDontSee('not confirmed yet');
+    }
+
+    public function test_a_late_guardian_signature_never_double_books(): void
+    {
+        config(['healtalks.online_payments' => false]);
+        $order = Order::firstWhere('token', $this->book($this->teen())['token']);
+        $this->travel(49)->hours();
+        $this->book(['email' => 'b@example.com', 'date' => $order->appointments()->sole()->starts_at->toDateString()])->assertOk();
+        $this->post("/consent/$order->guardian_token", ['signature' => 'Meera Rao', 'authority' => 1, 'agree' => 1])->assertSessionHas('status');
+        $this->assertSame('released', $order->appointments()->sole()->status);
+        $this->get("/booking/$order->token")->assertSee('1 session to schedule');
+    }
+
+    public function test_a_minor_who_pays_online_still_waits_for_the_guardian(): void
+    {
+        $order = $this->paid($this->teen());
+        $a = $order->appointments()->sole();
+        $this->assertSame(['paid', 'held'], [$order->status, $a->status]);
+        $this->assertTrue($a->hold_expires_at->gt(now()->addHours(47)));
+        $this->post("/consent/$order->guardian_token", ['signature' => 'Meera Rao', 'authority' => 1, 'agree' => 1]);
+        $this->assertSame('confirmed', $a->fresh()->status);
+    }
+
     public function test_unpaid_bookings_are_limited_per_connection(): void
     {
         config(['healtalks.online_payments' => false]);
@@ -120,6 +197,11 @@ class BookingTest extends TestCase
     {
         $this->book(['expected' => 1])->assertStatus(422);
         $this->book(['consent' => false])->assertStatus(422);
+        $this->book(['consent_data' => false])->assertStatus(422);
+        foreach (['dob', 'city', 'ec_name', 'ec_relation', 'ec_phone'] as $field) {
+            $this->book([$field => ''])->assertStatus(422);
+        }
+        $this->book(['ec_relation' => 'Boss'])->assertStatus(422);
         $this->book(['time' => '03:00'])->assertStatus(409);
         $this->book(['date' => '2020-01-01'])->assertStatus(409);
         $this->book(['who' => 'nobody'])->assertStatus(422);
@@ -194,11 +276,18 @@ class BookingTest extends TestCase
         $this->assertSame(3, $order->sessionsLeft());
         $this->assertSame(today()->addDays(45)->toDateString(), $order->valid_until->toDateString());
 
-        $call = ['who' => 'discovery', 'plan' => 'discovery', 'expected' => 199, 'date' => $this->day(8)];
-        $this->book($call)->assertOk();
-        $this->book($call)->assertOk();
-        $this->book($call)->assertStatus(409);
-        $this->assertSame(2, Appointment::where('status', 'held')->distinct()->count('therapist_slug'));
+        $call = ['who' => 'discovery', 'plan' => 'discovery', 'expected' => 0, 'date' => $this->day(8)];
+        $as = fn ($n) => ['email' => "c$n@example.com", 'phone' => "900000000$n"] + $call;
+        $this->book(['expected' => 199] + $as(1))->assertStatus(422);
+        // free, so confirmed at once even while online payments are on
+        $free = Order::firstWhere('token', $this->book($as(1))->assertOk()->assertJsonStructure(['url'])['token']);
+        $this->assertSame([0, false, null], [$free->amount, $free->feeDue(), $free->razorpay_order_id]);
+        $this->get("/booking/$free->token")->assertSee('Free')->assertSee('Confirmed')->assertDontSee('charged yet')->assertDontSee('refund');
+        $this->book(['time' => '15:00', 'phone' => '9111111111'] + $as(1))->assertStatus(422); // one free call each
+        $this->book($as(2))->assertOk();
+        $this->book($as(3))->assertStatus(409);
+        $this->assertSame(2, Appointment::where('status', 'confirmed')->whereRelation('order', 'kind', 'discovery')->distinct()->count('therapist_slug'));
+        $this->actingAs($this->staff('admin'))->get('/admin/payments')->assertOk()->assertDontSee('c1@example.com');
     }
 
     public function test_doctors_only_reach_their_own_data(): void

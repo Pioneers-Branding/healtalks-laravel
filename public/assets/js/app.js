@@ -3,6 +3,7 @@
 (function () {
   var HT = window.HT || {};
   HT.inr = function (n) { return '₹' + Math.round(n).toLocaleString('en-IN'); };
+  HT.fee = function (n) { return n ? HT.inr(n) : 'Free'; };
   HT.byslug = function (s) { return HT.therapists.filter(function (t) { return t.slug === s; })[0]; };
   var ROOT = document.body.getAttribute('data-root') || '';
   var $ = function (s, c) { return (c || document).querySelector(s) };
@@ -204,7 +205,7 @@
     whoBox.innerHTML = HT.therapists.map(function (t) {
       return '<button type="button" class="opt" data-who="' + t.slug + '">' + (t.photo ? '<img src="' + ROOT + t.photo + '" alt="">' : '<span class="mono">' + t.initials + '</span>') +
         '<span><b>' + esc(t.name) + '</b><small>' + esc(t.role) + '</small></span><span class="price">' + HT.inr(t.fee) + '<s style="text-decoration:none">per session</s></span></button>';
-    }).join('') + '<button type="button" class="opt" data-who="discovery"><span class="mono">?</span><span><b>Not sure who fits? Start with a 15-minute Discovery Call</b><small>Talk to our Clinical Lead or Counselling Psychologist, ask your questions and get matched.</small></span><span class="price">' + HT.inr(HT.discovery.price) + '</span></button>';
+    }).join('') + '<button type="button" class="opt" data-who="discovery"><span class="mono">?</span><span><b>Not sure who fits? Start with a 15-minute Discovery Call</b><small>Talk to our Clinical Lead or Counselling Psychologist, ask your questions and get matched.</small></span><span class="price">' + HT.fee(HT.discovery.price) + '</span></button>';
     whoBox.addEventListener('click', function (e) { var b = e.target.closest('[data-who]'); if (!b) return; st.who = b.dataset.who; if (isDisc()) st.coupon = false; draw(); cal.load(); });
 
     /* step 2 */
@@ -216,7 +217,7 @@
     function drawPlans() {
       var h = '';
       if (isDisc()) {
-        h = '<div class="opt sel" style="cursor:default"><span class="mono">15</span><span><b>15-Minute Discovery Call</b><small>With Dr. Saachi Arora or Tanya Chadha. Standalone fee, not adjusted against future sessions.</small></span></div>';
+        h = '<div class="opt sel" style="cursor:default"><span class="mono">15</span><span><b>15-Minute Discovery Call</b><small>With Dr. Saachi Arora or Tanya Chadha. Free, one call per new client.</small></span></div>';
       } else {
         var t = HT.byslug(st.who);
         h = HT.packages.map(function (p) {
@@ -234,7 +235,7 @@
     var cal = calendar($('#bCal'), st, function () { if (step === 3 && !(st.date && st.time)) step = 2; draw(); }, function () { return 't=' + st.who; });
 
     /* step 4 */
-    var cIn = $('#bCoupon'), cMsg = $('#bCouponMsg'), consent = $('#bConsent');
+    var cIn = $('#bCoupon'), cMsg = $('#bCouponMsg'), consent = $('#bConsent'), consent2 = $('#bConsent2');
     $('#bCouponBtn').onclick = function () {
       var v = cIn.value.trim().toUpperCase();
       if (!v) { st.coupon = false; cMsg.hidden = true; }
@@ -243,7 +244,28 @@
       else { st.coupon = true; cMsg.hidden = false; cMsg.className = 'msg'; cMsg.textContent = 'WELCOME20 applied: 20% off your first session. Valid once per new client.'; }
       draw();
     };
-    consent.onchange = function () { st.consent = consent.checked; draw(); };
+    consent.checked = consent2.checked = false; /* always start un-ticked */
+    consent.onchange = consent2.onchange = function () { st.consent = consent.checked && consent2.checked; draw(); };
+
+    /* age decides whether a guardian is needed (14-17) or the booking can't be made (under 14). The server checks again. */
+    var dob = $('#bDob'), guardian = $('#bGuardian');
+    function age() {
+      var p = dob.value.split('-'); if (p.length !== 3 || +p[0] < 1900) return null;
+      var n = new Date(), y = n.getFullYear() - p[0]; if (n.getMonth() + 1 < +p[1] || (n.getMonth() + 1 === +p[1] && n.getDate() < +p[2])) y--;
+      return y;
+    }
+    function checkAge() {
+      var a = age(), minor = a !== null && a >= 14 && a < 18, young = a !== null && a < 14;
+      guardian.hidden = guardian.disabled = !minor;
+      $('#bYoung').hidden = !young; dob.setCustomValidity(young ? 'Clients must be 14 or older.' : '');
+      $('#bAge').textContent = a !== null && a >= 0 ? 'Age: ' + a : '';
+      notes();
+    }
+    function notes() {
+      var minor = !guardian.hidden;
+      $('#bMinorNote').hidden = !minor; $('#bFreeNote').hidden = minor || !isDisc(); $('#bNote').hidden = minor || isDisc();
+    }
+    dob.addEventListener('input', checkAge); dob.addEventListener('change', checkAge); checkAge();
 
     function label() {
       if (isDisc()) return '15-Minute Discovery Call';
@@ -251,7 +273,7 @@
     }
     function summaryText() {
       var pr = price();
-      return 'Hi HealTalks, I would like to book:\n• ' + (isDisc() ? 'Discovery Call with the clinical team' : 'Therapist: ' + HT.byslug(st.who).name) + '\n• ' + label() + '\n• Format: ' + st.format + '\n• Preferred time: ' + nice(st.date) + ', ' + t12(st.time) + ' IST' + '\n• Amount: ' + HT.inr(pr.total) + (st.coupon ? ' (WELCOME20 applied)' : '');
+      return 'Hi HealTalks, I would like to book:\n• ' + (isDisc() ? 'Discovery Call with the clinical team' : 'Therapist: ' + HT.byslug(st.who).name) + '\n• ' + label() + '\n• Format: ' + st.format + '\n• Preferred time: ' + nice(st.date) + ', ' + t12(st.time) + ' IST' + '\n• Amount: ' + HT.fee(pr.total) + (st.coupon ? ' (WELCOME20 applied)' : '');
     }
     function draw() {
       $$('[data-who]', whoBox).forEach(function (b) { b.classList.toggle('sel', b.dataset.who === st.who); });
@@ -263,6 +285,8 @@
       var pay = $('#bPay'), req = $('#bWa');
       pay.disabled = !st.consent || busy;
       pay.classList.toggle('btn-primary', st.consent); pay.classList.toggle('btn-ghost', !st.consent);
+      $('#bPayText').textContent = HT.onlinePayments && !isDisc() ? 'Continue to secure payment' : 'Confirm booking';
+      notes();
       /* summary */
       var pr = price(), t = HT.byslug(st.who);
       $('#sWho').textContent = isDisc() ? 'Clinical team (Discovery Call)' : (t ? t.name : 'Not chosen yet');
@@ -270,8 +294,8 @@
       $('#sFormat').textContent = st.who ? st.format : '—';
       $('#sSlot').textContent = st.date && st.time ? nice(st.date) + ', ' + t12(st.time) : '—';
       $('#sOff').textContent = pr && pr.off ? '−' + pr.off + '%' + (st.coupon ? ' (WELCOME20)' : '') : '—';
-      $('#sTotal').textContent = pr ? HT.inr(pr.total) : '—';
-      $('#sNote').textContent = !st.who ? 'Choose a therapist to see your fee.' : isDisc() ? 'Standalone fee, not adjusted against future sessions.' :
+      $('#sTotal').textContent = pr ? HT.fee(pr.total) : '—';
+      $('#sNote').textContent = !st.who ? 'Choose a therapist to see your fee.' : isDisc() ? 'Free, one call per new client.' :
         plan().sessions > 1 ? 'You pick the first slot now and book the rest one at a time within ' + plan().days + ' days.' : 'One 50-minute session. No auto-renewal.';
       if (st.who && st.date && st.time) req.href = wa(summaryText());
     }
@@ -309,12 +333,13 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault(); if (busy || !st.consent) return;
       var f = form.elements, client = { name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim() };
-      busy = true; draw(); say(HT.onlinePayments ? 'Holding your slot…' : 'Confirming your booking…');
-      (HT.onlinePayments ? razorpayReady() : Promise.resolve()).catch(function (err) { return err; }).then(function (loadErr) {
-        return post('book', {
+      busy = true; draw(); say(HT.onlinePayments && !isDisc() ? 'Holding your slot…' : 'Confirming your booking…');
+      (HT.onlinePayments && !isDisc() ? razorpayReady() : Promise.resolve()).catch(function (err) { return err; }).then(function (loadErr) {
+        var details = {}; ['dob', 'city', 'ec_name', 'ec_relation', 'ec_phone'].concat(guardian.disabled ? [] : ['g_name', 'g_relation', 'g_email', 'g_phone', 'ec2_name', 'ec2_phone']).forEach(function (k) { details[k] = f[k].value.trim(); });
+        return post('book', Object.assign(details, {
           who: st.who, plan: isDisc() ? 'discovery' : st.plan, format: st.format, date: st.date, time: st.time, coupon: st.coupon ? HT.coupon.code : '',
-          name: client.name, email: client.email, phone: client.phone, consent: st.consent, expected: price().total, replace: last
-        }).then(function (o) {
+          name: client.name, email: client.email, phone: client.phone, consent: consent.checked, consent_data: consent2.checked, expected: price().total, replace: last
+        })).then(function (o) {
           if (o.url) { location.href = ROOT + o.url; return; }
           last = o.token;
           if (o.demo) return verify({ razorpay_order_id: o.order, razorpay_payment_id: 'demo' }, 0);
@@ -359,7 +384,7 @@
     msg.hidden = false; msg.className = 'msg';
     if (HT.crmEndpoint) {
       btn.disabled = true; msg.textContent = 'Sending your application…';
-      var body = { source: 'healtalks.com/join', submittedAt: new Date().toISOString() };
+      var body = { source: 'healtalks.co/join', submittedAt: new Date().toISOString() };
       rows.forEach(function (r) { body[r[0]] = r[1]; });
       fetch(HT.crmEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) { if (!r.ok) throw new Error(r.status); join.reset(); msg.textContent = 'Thank you. Your application has reached our clinical team, and we will write to you after reviewing it.'; })
@@ -388,7 +413,7 @@
     msg.hidden = false; msg.className = 'msg';
     if (HT.crmEndpoint) {
       btn.disabled = true; msg.textContent = 'Sending your inquiry…';
-      var body = { source: 'healtalks.com/corporate-inquiry', submittedAt: new Date().toISOString() };
+      var body = { source: 'healtalks.co/corporate-inquiry', submittedAt: new Date().toISOString() };
       rows.forEach(function (r) { body[r[0]] = r[1]; });
       fetch(HT.crmEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) { if (!r.ok) throw new Error(r.status); hr.reset(); msg.textContent = 'Thank you. Our corporate wellbeing team will get back to you within two working days.'; })
@@ -405,7 +430,7 @@
   if (contact) contact.addEventListener('submit', function (e) {
     e.preventDefault();
     var rows = fields(contact), via = (e.submitter && e.submitter.value) || 'whatsapp', msg = $('#contactMsg');
-    if (via === 'email') location.href = 'mailto:' + HT.email + '?subject=' + encodeURIComponent('Enquiry from healtalks.com') + '&body=' + encodeURIComponent(asText(rows));
+    if (via === 'email') location.href = 'mailto:' + HT.email + '?subject=' + encodeURIComponent('Enquiry from healtalks.co') + '&body=' + encodeURIComponent(asText(rows));
     else window.open(wa('Hi HealTalks,\n\n' + asText(rows)), '_blank', 'noopener');
     msg.hidden = false; msg.textContent = (via === 'email' ? 'Your email app' : 'WhatsApp') + ' has opened with your message filled in. Press send there to reach us.';
   });

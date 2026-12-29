@@ -19,6 +19,7 @@
 <div class="ad-cols">
   <section class="bk-card"><h2>Needs your attention</h2>
     <ul class="ad-todo">
+      @foreach ($todo['consent'] as $o)<li><a href="{{ route('admin.client', $o) }}"><b>!</b><span>{{ $o->client_name }} is under 18: waiting for the guardian's consent</span></a></li>@endforeach
       @if ($todo['refunds'])<li><a href="{{ route('admin.payments', ['view' => 'requests']) }}"><b>{{ $todo['refunds'] }}</b><span>refund {{ Str::plural('request', $todo['refunds']) }} to answer</span></a></li>@endif
       @if ($todo['nolink'])<li><a href="{{ route('admin.appointments', ['view' => 'nolink']) }}"><b>{{ $todo['nolink'] }}</b><span>{{ Str::plural('session', $todo['nolink']) }} by {{ today()->addDays(2)->format('l') }} without a joining link</span></a></li>@endif
       @if ($todo['tomark'])<li><a href="{{ route('admin.appointments', ['view' => 'tomark']) }}"><b>{{ $todo['tomark'] }}</b><span>past {{ Str::plural('session', $todo['tomark']) }} to mark completed or missed</span></a></li>@endif

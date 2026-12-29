@@ -1,0 +1,24 @@
+/* HealTalks — booking form, step 4: details, emergency contact, guardian and consent (pages/book.blade.php) */
+.bf { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); overflow: hidden; margin-bottom: 10px }
+.bf[hidden] { display: none }
+.bf legend { float: left; width: 100%; padding: 14px 18px; font-weight: 800; color: var(--teal); background: var(--teal-soft) }
+.bf legend small { font-size: .88em; font-weight: 700; color: var(--muted) }
+.bf-row { clear: both; display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); border-top: 1px solid var(--line) }
+.bf-row > label { padding: 14px 18px; font-weight: 800; line-height: 1.4; background: var(--cream); border-right: 1px solid var(--line) }
+.bf-row label small { display: block; margin-top: 3px; font-weight: 500; font-size: .86rem; color: var(--muted) }
+.bf-row > :last-child { align-self: center }
+.bf input, .bf select { display: block; width: 100%; min-height: 52px; padding: 12px 18px; font: inherit; color: var(--text); background: transparent; border: 0; border-radius: 0 }
+.bf input:focus, .bf select:focus { outline: 2px solid var(--teal-mid); outline-offset: -2px }
+.bf .msg { margin: 0 12px 12px }
+.bf-two { display: grid; grid-template-columns: 1fr 1fr }
+.bf-two input + input { border-left: 1px solid var(--line) }
+.bf-info { padding: 16px 18px; border-radius: 16px; background: var(--sand); font-size: .95rem }
+.bf-info h3, .bf-title { font-size: 1.2rem }
+.bf-info p { margin-top: 6px }
+.bf-title { margin-top: 8px }
+
+@media (max-width: 640px) {
+  .bf-row { grid-template-columns: minmax(0, 1fr) }
+  .bf-row > label { border-right: 0; padding-bottom: 8px; background: none }
+  .bf input, .bf select { background: var(--cream) }
+}

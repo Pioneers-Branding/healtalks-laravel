@@ -10,11 +10,11 @@
 return [
     // Sent to the browser (never put anything private in this block)
     'public' => [
-        'whatsapp' => '919619407870',
-        'email' => 'info@healtalks.co',
+        'whatsapp' => '919702200633',
+        'email' => 'hello@healtalks.co',
         'crmEndpoint' => '', // CRM webhook URL for "Join as a therapist" (blank = WhatsApp)
 
-        'discovery' => ['price' => 199, 'minutes' => 15],
+        'discovery' => ['price' => 0, 'minutes' => 15], // free: no payment step, one call per new client
         'coupon' => ['code' => 'WELCOME20', 'percent' => 20],
         'sessionMinutes' => 50,
         'slotMinutes' => 60, // time each booking blocks in the calendar: session plus break
@@ -52,9 +52,10 @@ return [
     ],
 
     'hold_minutes' => 15,     // how long a slot is kept while the client pays
+    'consent_hours' => 48,    // how long a slot waits for a guardian's signature (clients aged 14-17)
     'change_hours' => 24,     // free reschedule / cancel up to this long before
     'max_holds_per_ip' => 5,
-    'admin_email' => env('BOOKING_ADMIN_EMAIL', 'info@healtalks.co'),
+    'admin_email' => env('BOOKING_ADMIN_EMAIL', 'hello@healtalks.co'),
 
     // Off: bookings are confirmed at once and the fee is collected outside the website.
     // On: clients pay through Razorpay before a booking is confirmed (needs the keys below).

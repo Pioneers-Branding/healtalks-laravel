@@ -56,7 +56,7 @@ class PaymentController extends Controller
 
     private function list(Request $request): Builder
     {
-        $list = Order::where('status', '<>', 'pending')->search($request->string('q')->toString());
+        $list = Order::where('status', '<>', 'pending')->where('amount', '>', 0)->search($request->string('q')->toString());
         match ($this->view($request)) {
             'requests' => $list->where('status', 'paid')->whereNotNull('refund_requested_at'),
             'refunded' => $list->where('status', 'refunded'),
@@ -71,7 +71,7 @@ class PaymentController extends Controller
         $decline = $request->input('action') === 'decline';
         DB::transaction(function () use ($request, $order, $decline) {
             $o = Order::whereKey($order->id)->where('status', 'paid')->lockForUpdate()->first() ?? throw new BookingException('That payment is not open any more.');
-            if ($o->feeDue()) {
+            if (! $o->paid_at) {
                 throw new BookingException('No payment was received on the website for this booking.');
             }
             if ($decline) {

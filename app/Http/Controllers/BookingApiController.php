@@ -8,6 +8,7 @@ use App\Services\BookingService;
 use App\Services\Razorpay;
 use App\Services\SlotService;
 use App\Support\Catalog;
+use App\Support\Intake;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -39,23 +40,23 @@ class BookingApiController extends Controller
 
     public function book(Request $request)
     {
-        $phone = preg_replace('/\D/', '', $request->string('phone')->toString());
-        if (strlen($phone) === 12 && str_starts_with($phone, '91')) {
-            $phone = substr($phone, 2);
-        } elseif (strlen($phone) === 11 && $phone[0] === '0') {
-            $phone = substr($phone, 1);
+        foreach (['phone', 'ec_phone', 'g_phone', 'ec2_phone'] as $f) {
+            $request->merge([$f => Intake::phone($request->string($f)->toString())]);
         }
-        $request->merge([
-            'phone' => $phone,
-            'email' => $request->string('email')->trim()->lower()->toString(),
-            'name' => trim(preg_replace('/[\p{C}\s]+/u', ' ', $request->string('name')->toString()) ?? ''),
-        ]);
+        foreach (['name', 'city', 'ec_name', 'g_name', 'ec2_name'] as $f) {
+            $request->merge([$f => Intake::text($request->string($f)->toString())]);
+        }
+        foreach (['email', 'g_email'] as $f) {
+            $request->merge([$f => $request->string($f)->trim()->lower()->toString()]);
+        }
+        $dob = $request->string('dob')->toString();
 
         $check = Validator::make($request->all(), [
             'name' => 'required|string|min:2|max:100',
             'email' => 'required|email|max:190',
             'phone' => 'required|digits_between:8,15',
             'consent' => 'accepted',
+            'consent_data' => 'accepted',
             'format' => 'required|in:Video,Audio-only',
             'who' => 'required|string',
             'plan' => 'nullable|string',
@@ -64,23 +65,24 @@ class BookingApiController extends Controller
             'coupon' => 'nullable|string|max:30',
             'expected' => 'required|integer',
             'replace' => 'nullable|string|size:40',
-        ], [
+        ] + Intake::rules($dob), [
             'name.*' => 'Please enter your full name.',
             'email.*' => 'Please enter a valid email address.',
             'phone.*' => 'Please enter a valid phone number.',
-            'consent.*' => 'Please accept the consent statement to continue.',
+            'consent.*' => 'Please tick both consent statements to continue.',
+            'consent_data.*' => 'Please tick both consent statements to continue.',
             'format.*' => 'Please choose video or audio.',
             'who.*' => 'Please choose a therapist and a session again.',
             'date.*' => 'Please pick a day and time.',
             'time.*' => 'Please pick a day and time.',
-        ]);
+        ] + Intake::messages());
         if ($check->fails()) {
             throw new BookingException($check->errors()->first());
         }
 
         $order = $this->bookings->start($check->validated(), (string) $request->ip());
 
-        if ($order->status === 'paid') { // online payments are off: nothing to pay here
+        if ($order->status === 'paid') { // online payments are off, or the call is free: nothing to pay here
             return ['token' => $order->token, 'url' => 'booking/'.$order->token];
         }
 

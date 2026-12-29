@@ -31,6 +31,7 @@ class OverviewController extends Controller
             'completed' => $mine()->where('status', 'completed')->where('starts_at', '>=', now()->startOfMonth())->count(),
             'unscheduled' => $toSchedule()->count(),
             'todo' => [
+                'consent' => Order::visibleTo($user)->needsConsent()->orderBy('id')->limit(5)->get(),
                 'nolink' => $mine()->inView('nolink')->where('starts_at', '<', today()->addDays(3))->count(),
                 'tomark' => $mine()->inView('tomark')->count(),
                 'refunds' => $user->isAdmin() ? Order::where('status', 'paid')->whereNotNull('refund_requested_at')->count() : 0,

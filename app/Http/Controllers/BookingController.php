@@ -17,6 +17,7 @@ class BookingController extends Controller
             'order' => $order,
             'appointments' => $order->appointments()->whereNotIn('status', ['held', 'released'])->orderBy('starts_at')->get(),
             'left' => $order->sessionsLeft(),
+            'waiting' => $order->awaitingConsent() ? $order->appointments()->where('status', 'held')->first() : null,
         ]);
     }
 
