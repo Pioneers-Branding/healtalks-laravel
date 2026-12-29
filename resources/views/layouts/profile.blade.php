@@ -15,7 +15,7 @@
 @endphp
 
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}">
+  <link rel="stylesheet" href="{{ asset('assets/css/profile.css') }}?v={{ filemtime(public_path('assets/css/profile.css')) }}">
 @endpush
 
 @section('content')
@@ -65,7 +65,7 @@
           @yield('more')
         </div>
 
-        <div class="tp-col">
+        <div class="tp-col tp-side">
           <section class="tp-card tp-book" id="calendar">
             <h2 class="tp-label orange">Book a session with {{ $first }}</h2>
             <p>Select a Day &amp; Time (Indian Standard Time)</p>
@@ -77,7 +77,9 @@
             </fieldset>
             <a class="btn btn-primary" data-cal-go="{{ $slug }}" href="{{ route('book', ['t' => $slug]) }}">Book a Session With {{ $first }} <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></a>
           </section>
+        </div>
 
+        <div class="tp-col tp-extra">
           <section class="tp-card sand">
             <h2 class="tp-label">Before you book</h2>
             <ul>
