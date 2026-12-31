@@ -21,6 +21,21 @@ class BookingController extends Controller
         ]);
     }
 
+    /** Where the browser goes right after booking or paying. */
+    public function thankYou(Order $order)
+    {
+        if ($order->status !== 'paid') {
+            return redirect()->route('booking.show', $order->token);
+        }
+        $waiting = $order->awaitingConsent();
+
+        return view('booking.thank-you', [
+            'order' => $order,
+            'waiting' => $waiting,
+            'appointment' => $order->appointments()->where('status', $waiting ? 'held' : 'confirmed')->orderBy('starts_at')->first(),
+        ]);
+    }
+
     public function schedule(Request $request, Order $order)
     {
         $data = $request->validate(['id' => 'nullable|integer', 'date' => 'required|date_format:Y-m-d', 'time' => 'required|date_format:H:i']);

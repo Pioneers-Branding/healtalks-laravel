@@ -42,15 +42,15 @@
               <a class="btn btn-ghost" href="https://www.facebook.com/healtalks/" aria-label="Facebook"><svg class="ic"><use href="#i-fb" /></svg> Facebook</a>
             </div>
           </div>
-          <form class="form reveal" id="contactForm">
+          <form class="form reveal" id="contactForm" accept-charset="UTF-8" action="https://app.formester.com/forms/BqQcVxKlY/submissions" method="POST">
+            <input type="hidden" name="form_name" value="Contact message">
             <div class="full"><span class="eyebrow">Send a message</span><h2 style="font-size:clamp(1.7rem,3vw,2.3rem);margin-top:10px">How can we help?</h2></div>
-            <div class="field full"><label for="cName">Your name</label><input id="cName" name="name" data-label="Name" required autocomplete="name"></div>
-            <div class="field"><label for="cPhone">Phone number</label><input id="cPhone" type="tel" name="phone" data-label="Phone" required autocomplete="tel" placeholder="+91 98765 43210"></div>
-            <div class="field"><label for="cEmail">Email</label><input id="cEmail" type="email" name="email" data-label="Email" required autocomplete="email" placeholder="you@example.com"></div>
-            <div class="field full"><label for="cTopic">I'm writing about</label><select id="cTopic" name="topic" data-label="Topic"><option>Starting therapy</option><option>An existing booking</option><option>Support groups</option><option>Clinical training &amp; mentorship</option><option>Corporate wellbeing</option><option>Something else</option></select></div>
-            <div class="field full"><label for="cMsg">Message</label><textarea id="cMsg" name="message" data-label="Message" required></textarea><span class="hint">Please don't share urgent or crisis details here. Use the helplines above.</span></div>
+            <div class="field full"><label for="cName">Your name</label><input id="cName" name="name" required autocomplete="name"></div>
+            <div class="field"><label for="cPhone">Phone number</label><input id="cPhone" type="tel" name="phone" required autocomplete="tel" placeholder="+91 98765 43210"></div>
+            <div class="field"><label for="cEmail">Email</label><input id="cEmail" type="email" name="email" required autocomplete="email" placeholder="you@example.com"></div>
+            <div class="field full"><label for="cTopic">I'm writing about</label><select id="cTopic" name="topic"><option>Starting therapy</option><option>An existing booking</option><option>Support groups</option><option>Clinical training &amp; mentorship</option><option>Corporate wellbeing</option><option>Something else</option></select></div>
+            <div class="field full"><label for="cMsg">Message</label><textarea id="cMsg" name="message" required></textarea><span class="hint">Please don't share urgent or crisis details here. Use the helplines above.</span></div>
             <div class="cta-row full"><button class="btn btn-primary" type="submit">Submit now <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></button></div>
-            <p class="msg full" id="contactMsg" hidden aria-live="polite"></p>
           </form>
         </div>
       </div>

@@ -34,7 +34,7 @@ class BookingService
         }
         $ipHash = hash_hmac('sha256', $ip, config('app.key'));
         $payOnline = config('healtalks.online_payments') && $quote['amount'] > 0;
-        $minor = Intake::isMinor($b['dob']);
+        $minor = $quote['kind'] !== 'discovery' && Intake::isMinor($b['dob']); // the free call needs no guardian form
         $intake = array_filter(Arr::only($b, $minor ? Intake::FIELDS : array_diff(Intake::FIELDS, Intake::GUARDIAN_FIELDS)));
 
         $order = DB::transaction(function () use ($b, $quote, $coupon, $ipHash, $payOnline, $minor, $intake) {

@@ -46,11 +46,17 @@ class Intake
         return $age !== null && $age < 18;
     }
 
-    public static function rules(?string $dob): array
+    /** The free Discovery Call ($brief) only asks for the client's own details. */
+    public static function rules(?string $dob, bool $brief = false): array
     {
         $rules = [
             'dob' => 'required|date_format:Y-m-d|after:1900-01-01|before_or_equal:'.today()->subYears(self::MIN_AGE)->toDateString(),
             'city' => 'required|string|min:2|max:120',
+        ];
+        if ($brief) {
+            return $rules;
+        }
+        $rules += [
             'ec_name' => 'required|string|min:2|max:100',
             'ec_relation' => ['required', Rule::in(self::RELATIONS)],
             'ec_phone' => 'required|digits_between:8,15',

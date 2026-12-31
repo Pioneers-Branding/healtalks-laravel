@@ -29,6 +29,7 @@ Route::get('/therapists/{slug}', fn (string $slug) => view()->exists("pages.ther
 /* The client's own booking page, opened with the private link from their email */
 Route::middleware(PrivatePage::class)->controller(BookingController::class)->prefix('booking/{order:token}')->name('booking.')->group(function () {
     Route::get('/', 'show')->name('show');
+    Route::get('/thank-you', 'thankYou')->name('thank-you');
     Route::post('/schedule', 'schedule')->name('schedule');
     Route::post('/cancel', 'cancel')->name('cancel');
     Route::post('/refund', 'refund')->name('refund');

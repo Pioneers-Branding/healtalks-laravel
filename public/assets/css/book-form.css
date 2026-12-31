@@ -1,6 +1,7 @@
 /* HealTalks — booking form, step 4: details, emergency contact, guardian and consent (pages/book.blade.php) */
 .bf { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); overflow: hidden; margin-bottom: 10px }
-.bf[hidden] { display: none }
+.bf[hidden], #bFull[hidden] { display: none }
+.bf-agree { font-size: .95rem; color: var(--muted) }
 .bf legend { float: left; width: 100%; padding: 14px 18px; font-weight: 800; color: var(--teal); background: var(--teal-soft) }
 .bf legend small { font-size: .88em; font-weight: 700; color: var(--muted) }
 .bf-row { clear: both; display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); border-top: 1px solid var(--line) }

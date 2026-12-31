@@ -1,0 +1,12 @@
+/* HealTalks — thank-you page after a booking (booking/thank-you.blade.php) */
+.ty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start }
+.ty-card { display: grid; gap: 18px; justify-items: start }
+.ty-card h2 { font-size: 1.6rem }
+.ty-card dl { width: 100%; margin: 0 }
+.ty-card dl div { display: flex; justify-content: space-between; gap: 18px; padding: 12px 0; border-top: 1px solid var(--line) }
+.ty-card dt { color: var(--muted) }
+.ty-card dd { margin: 0; font-weight: 800; text-align: right; color: var(--teal); overflow-wrap: anywhere }
+.ty-card ol { display: grid; gap: 12px; margin: 0; padding-left: 22px }
+.ty-small { font-size: .95rem; color: var(--muted) }
+.ty-wide { grid-column: 1 / -1; text-align: center }
+@media (max-width: 860px) { .ty { grid-template-columns: minmax(0, 1fr) } }

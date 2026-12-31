@@ -15,8 +15,9 @@
       <div class="wrap">
         <span class="eyebrow">Book a session</span>
         <h1>Warm, confidential online therapy, <em>starting at ₹1,499</em></h1>
-        <p class="lead">Clinically led by Dr. Saachi Arora (PhD, M.Phil &middot; RCI-Registered Clinical Psychologist). {{ $payOnline ? 'Pick a therapist, then your session, a slot, and pay securely.' : 'Pick a therapist, then your session and a slot.' }}</p>
-        <div class="hero-facts"><span>20% off first session &middot; code WELCOME20</span><span>All sessions 50 minutes</span><span>No auto-renewals</span></div>
+        <p class="lead">Every therapist is personally vetted by Dr. Saachi Arora for academic rigor, ethics, and
+          evidence-based care. See verified qualifications, languages and each therapist's session fee upfront.</p>
+        <div class="hero-facts"><span>50 Minute Online Therapy Sessions</span><span>Video or audio-only</span><span>20% OFF on 1st Session with Code: WELCOME20</span></div>
       </div>
     </section>
     <section class="bg-cream sheet ">
@@ -48,7 +49,7 @@
             </div>
 
             <div class="bpanel" data-step="3" hidden>
-              <h2>{{ $payOnline ? 'Your Details, Emergency Contact & Payment' : 'Your Details & Emergency Contact' }}</h2>
+              <h2 id="bFormTitle">{{ $payOnline ? 'Your Details, Emergency Contact & Payment' : 'Your Details & Emergency Contact' }}</h2>
               <p>We send your confirmation and joining link to the email you enter here.</p>
               <form class="opts" id="bForm">
                 <fieldset class="bf"><legend>A. Client Details <small>(Required)</small></legend>
@@ -58,7 +59,7 @@
                   <div class="bf-row"><label for="bPhone">Phone / WhatsApp Number</label><input id="bPhone" name="phone" type="tel" autocomplete="tel" maxlength="20" required></div>
                   <div class="bf-row"><label for="bCity">Current City &amp; State<small>Where you will attend sessions from</small></label><input id="bCity" name="city" type="text" minlength="2" maxlength="120" required></div>
                 </fieldset>
-                <fieldset class="bf"><legend>B. Emergency Contact <small>(Required)</small></legend>
+                <fieldset class="bf" id="bEmergency"><legend>B. Emergency Contact <small>(Required)</small></legend>
                   <div class="bf-row"><label for="eName">Emergency Contact Full Name</label><input id="eName" name="ec_name" type="text" autocomplete="off" minlength="2" maxlength="100" required></div>
                   <div class="bf-row"><label for="eRel">Relationship to Client</label><select id="eRel" name="ec_relation" required><option value="">Please choose</option>@foreach (App\Support\Intake::RELATIONS as $r)<option>{{ $r }}</option>@endforeach</select></div>
                   <div class="bf-row"><label for="ePhone">Emergency Contact Phone Number<small>Used strictly if a call drops during an active safety crisis</small></label><input id="ePhone" name="ec_phone" type="tel" autocomplete="off" maxlength="20" required></div>
@@ -70,6 +71,8 @@
                   <div class="bf-row"><label for="gPhone">Guardian Phone Number</label><input id="gPhone" name="g_phone" type="tel" autocomplete="off" maxlength="20" required></div>
                   <div class="bf-row"><label for="sName">Secondary Emergency Contact<small>Name &amp; Phone (Optional)</small></label><div class="bf-two"><input id="sName" name="ec2_name" type="text" autocomplete="off" maxlength="100" placeholder="Name"><input name="ec2_phone" type="tel" autocomplete="off" maxlength="20" placeholder="Phone" aria-label="Secondary emergency contact phone"></div></div>
                 </fieldset>
+                {{-- hidden for the free Discovery Call, which only needs section A --}}
+                <div class="opts" id="bFull">
                 <div class="field"><label for="bCoupon">Promo code</label><div class="coupon"><input id="bCoupon" type="text" placeholder="WELCOME20" autocomplete="off"><button class="btn btn-ghost" type="button" id="bCouponBtn">Apply</button></div></div>
                 <p class="msg" id="bCouponMsg" hidden></p>
                 <div class="bf-info" id="informedConsent"><h3>Informed Consent</h3>
@@ -77,6 +80,8 @@
                 <h3 class="bf-title">Consent Confirmation</h3>
                 <label class="check"><input type="checkbox" id="bConsent" autocomplete="off"><span>I confirm the details above are accurate and that I am <b>18 years or older</b> (or providing parent/guardian details for a client aged 14&ndash;17, whose Session 1 will be confirmed only after the guardian signs the consent form sent to their email). I have read the <b>Informed Consent</b> above and voluntarily consent to begin online psychological services on HealTalks.</span></label>
                 <label class="check"><input type="checkbox" id="bConsent2" autocomplete="off"><span>I explicitly consent to <b>S &amp; R Healtalks Psychological Services LLP</b> collecting and processing my personal and sensitive mental health data under the <b>DPDP Act, 2023</b>, and I agree to the <a class="textlink" href="{{ route('privacy-policy') }}" target="_blank">Privacy Policy</a> and <a class="textlink" href="{{ route('refund-policy') }}" target="_blank">Cancellation, Rescheduling &amp; Refund Policy</a>.</span></label>
+                </div>
+                <p class="bf-agree" id="bFreeAgree" hidden>By confirming, you agree to our <a class="textlink" href="{{ route('terms') }}" target="_blank">Terms and Conditions</a> and to HealTalks using these details to arrange your call, as set out in our <a class="textlink" href="{{ route('privacy-policy') }}" target="_blank">Privacy Policy</a>.</p>
                 <button class="btn btn-ghost" id="bPay" type="submit" disabled><span id="bPayText">{{ $payOnline ? 'Continue to secure payment' : 'Confirm booking' }}</span> <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg></button>
                 <p class="msg" id="bMsg" role="status" hidden></p>
                 <a class="btn btn-ghost" id="bWa" href="#" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-chat" /></svg> Ask a question on WhatsApp first</a>

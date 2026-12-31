@@ -248,18 +248,26 @@
     consent.onchange = consent2.onchange = function () { st.consent = consent.checked && consent2.checked; draw(); };
 
     /* age decides whether a guardian is needed (14-17) or the booking can't be made (under 14). The server checks again. */
-    var dob = $('#bDob'), guardian = $('#bGuardian');
+    var dob = $('#bDob'), guardian = $('#bGuardian'), title = $('#bFormTitle'), fullTitle = title.textContent;
     function age() {
       var p = dob.value.split('-'); if (p.length !== 3 || +p[0] < 1900) return null;
       var n = new Date(), y = n.getFullYear() - p[0]; if (n.getMonth() + 1 < +p[1] || (n.getMonth() + 1 === +p[1] && n.getDate() < +p[2])) y--;
       return y;
     }
     function checkAge() {
-      var a = age(), minor = a !== null && a >= 14 && a < 18, young = a !== null && a < 14;
+      var a = age(), minor = !isDisc() && a !== null && a >= 14 && a < 18, young = a !== null && a < 14;
       guardian.hidden = guardian.disabled = !minor;
       $('#bYoung').hidden = !young; dob.setCustomValidity(young ? 'Clients must be 14 or older.' : '');
       $('#bAge').textContent = a !== null && a >= 0 ? 'Age: ' + a : '';
       notes();
+    }
+    /* the free Discovery Call only asks for the client's own details */
+    function ready() { return isDisc() || st.consent; }
+    function sections() {
+      var d = isDisc(), ec = $('#bEmergency');
+      ec.hidden = ec.disabled = d; $('#bFull').hidden = d; $('#bFreeAgree').hidden = !d;
+      title.textContent = d ? 'Your Details' : fullTitle;
+      checkAge();
     }
     function notes() {
       var minor = !guardian.hidden;
@@ -278,15 +286,15 @@
     function draw() {
       $$('[data-who]', whoBox).forEach(function (b) { b.classList.toggle('sel', b.dataset.who === st.who); });
       if (st.who) drawPlans();
-      var ok = [!!st.who, !!st.who, !!(st.date && st.time), st.consent];
+      var ok = [!!st.who, !!st.who, !!(st.date && st.time), ready()];
       panels.forEach(function (p, k) { p.hidden = k !== step; });
       steps.forEach(function (li, k) { li.className = k === step ? 'on' : (k < step ? 'done' : ''); });
       $$('[data-next]', book).forEach(function (b) { b.disabled = !ok[step]; });
       var pay = $('#bPay'), req = $('#bWa');
-      pay.disabled = !st.consent || busy;
-      pay.classList.toggle('btn-primary', st.consent); pay.classList.toggle('btn-ghost', !st.consent);
+      pay.disabled = !ready() || busy;
+      pay.classList.toggle('btn-primary', ready()); pay.classList.toggle('btn-ghost', !ready());
       $('#bPayText').textContent = HT.onlinePayments && !isDisc() ? 'Continue to secure payment' : 'Confirm booking';
-      notes();
+      sections();
       /* summary */
       var pr = price(), t = HT.byslug(st.who);
       $('#sWho').textContent = isDisc() ? 'Clinical team (Discovery Call)' : (t ? t.name : 'Not chosen yet');
@@ -331,11 +339,11 @@
       });
     }
     form.addEventListener('submit', function (e) {
-      e.preventDefault(); if (busy || !st.consent) return;
+      e.preventDefault(); if (busy || !ready()) return;
       var f = form.elements, client = { name: f.name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim() };
       busy = true; draw(); say(HT.onlinePayments && !isDisc() ? 'Holding your slot…' : 'Confirming your booking…');
       (HT.onlinePayments && !isDisc() ? razorpayReady() : Promise.resolve()).catch(function (err) { return err; }).then(function (loadErr) {
-        var details = {}; ['dob', 'city', 'ec_name', 'ec_relation', 'ec_phone'].concat(guardian.disabled ? [] : ['g_name', 'g_relation', 'g_email', 'g_phone', 'ec2_name', 'ec2_phone']).forEach(function (k) { details[k] = f[k].value.trim(); });
+        var details = {}; ['dob', 'city'].concat(isDisc() ? [] : ['ec_name', 'ec_relation', 'ec_phone'], guardian.disabled ? [] : ['g_name', 'g_relation', 'g_email', 'g_phone', 'ec2_name', 'ec2_phone']).forEach(function (k) { details[k] = f[k].value.trim(); });
         return post('book', Object.assign(details, {
           who: st.who, plan: isDisc() ? 'discovery' : st.plan, format: st.format, date: st.date, time: st.time, coupon: st.coupon ? HT.coupon.code : '',
           name: client.name, email: client.email, phone: client.phone, consent: consent.checked, consent_data: consent2.checked, expected: price().total, replace: last
@@ -364,39 +372,8 @@
   })();
 
   /* =====================================================================
-     5. Forms
+     5. HR / corporate inquiry form (the contact, join and corporate forms post straight to Formester)
      ===================================================================== */
-  function fields(form) {
-    var out = [];
-    $$('input,select,textarea', form).forEach(function (f) {
-      if (!f.name || f.type === 'checkbox' || !f.value.trim()) return;
-      out.push([f.getAttribute('data-label') || f.name, f.value.trim()]);
-    });
-    return out;
-  }
-  var asText = function (rows) { return rows.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n'); };
-
-  /* Join as a therapist → CRM webhook when configured, WhatsApp to the clinical team otherwise */
-  var join = $('#joinForm');
-  if (join) join.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var rows = fields(join), msg = $('#joinMsg'), btn = $('button[type=submit]', join);
-    msg.hidden = false; msg.className = 'msg';
-    if (HT.crmEndpoint) {
-      btn.disabled = true; msg.textContent = 'Sending your application…';
-      var body = { source: 'healtalks.co/join', submittedAt: new Date().toISOString() };
-      rows.forEach(function (r) { body[r[0]] = r[1]; });
-      fetch(HT.crmEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); join.reset(); msg.textContent = 'Thank you. Your application has reached our clinical team, and we will write to you after reviewing it.'; })
-        .catch(function () { msg.className = 'msg err'; msg.innerHTML = 'We couldn\'t send that just now. Please <a class="textlink" target="_blank" rel="noopener" href="' + wa('Therapist application\n\n' + asText(rows)) + '">send it on WhatsApp</a> instead.'; })
-        .then(function () { btn.disabled = false; });
-    } else {
-      window.open(wa('Therapist application\n\n' + asText(rows)), '_blank', 'noopener');
-      msg.textContent = 'WhatsApp has opened with your application filled in. Press send there to submit it to our clinical team.';
-    }
-  });
-
-  /* HR / corporate inquiry (Services page) → CRM webhook when configured, WhatsApp otherwise */
   var hr = $('#hrForm');
   /* "Book a 15-Minute HR Discovery Call" buttons: jump to the form with that option chosen */
   $$('[data-hr-call]').forEach(function (b) {
@@ -407,31 +384,4 @@
   });
   /* arriving from "Book a 15-Minute HR Discovery Call" on another page (/corporate-inquiry#call) */
   if (hr && location.hash === '#call') { var nd = $('#hNeed'); if (nd) nd.value = '15-minute HR Discovery Call'; }
-  if (hr) hr.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var rows = fields(hr), msg = $('#hrMsg'), btn = $('button[type=submit]', hr), text = 'Corporate wellbeing inquiry\n\n' + asText(rows);
-    msg.hidden = false; msg.className = 'msg';
-    if (HT.crmEndpoint) {
-      btn.disabled = true; msg.textContent = 'Sending your inquiry…';
-      var body = { source: 'healtalks.co/corporate-inquiry', submittedAt: new Date().toISOString() };
-      rows.forEach(function (r) { body[r[0]] = r[1]; });
-      fetch(HT.crmEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); hr.reset(); msg.textContent = 'Thank you. Our corporate wellbeing team will get back to you within two working days.'; })
-        .catch(function () { msg.className = 'msg err'; msg.innerHTML = 'We couldn\'t send that just now. Please <a class="textlink" target="_blank" rel="noopener" href="' + wa(text) + '">send it on WhatsApp</a> instead.'; })
-        .then(function () { btn.disabled = false; });
-    } else {
-      window.open(wa(text), '_blank', 'noopener');
-      msg.textContent = 'WhatsApp has opened with your inquiry filled in. Press send there to reach our corporate wellbeing team.';
-    }
-  });
-
-  /* Contact → the visitor's own WhatsApp or email app */
-  var contact = $('#contactForm');
-  if (contact) contact.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var rows = fields(contact), via = (e.submitter && e.submitter.value) || 'whatsapp', msg = $('#contactMsg');
-    if (via === 'email') location.href = 'mailto:' + HT.email + '?subject=' + encodeURIComponent('Enquiry from healtalks.co') + '&body=' + encodeURIComponent(asText(rows));
-    else window.open(wa('Hi HealTalks,\n\n' + asText(rows)), '_blank', 'noopener');
-    msg.hidden = false; msg.textContent = (via === 'email' ? 'Your email app' : 'WhatsApp') + ' has opened with your message filled in. Press send there to reach us.';
-  });
 })();

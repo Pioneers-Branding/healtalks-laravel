@@ -12,7 +12,6 @@ return [
     'public' => [
         'whatsapp' => '919702200633',
         'email' => 'hello@healtalks.co',
-        'crmEndpoint' => '', // CRM webhook URL for "Join as a therapist" (blank = WhatsApp)
 
         'discovery' => ['price' => 0, 'minutes' => 15], // free: no payment step, one call per new client
         'coupon' => ['code' => 'WELCOME20', 'percent' => 20],

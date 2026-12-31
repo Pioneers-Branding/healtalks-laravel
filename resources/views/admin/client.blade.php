@@ -12,7 +12,7 @@
   <div class="ad-tile"><span>To schedule</span><strong>{{ $left }}</strong><small>{{ Str::plural('session', $left) }} not yet booked</small></div>
 </div>
 
-@if ($o = $orders->first(fn ($o) => $o->intake))@include('admin.intake', ['o' => $o])@endif
+@if ($o = $orders->first(fn ($o) => ! empty($o->intake['ec_name'])) ?? $orders->first(fn ($o) => $o->intake))@include('admin.intake', ['o' => $o])@endif
 
 <section class="bk-card"><h2>Bookings</h2>
   @foreach ($orders as $o)

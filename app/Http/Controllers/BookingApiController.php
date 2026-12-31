@@ -50,13 +50,14 @@ class BookingApiController extends Controller
             $request->merge([$f => $request->string($f)->trim()->lower()->toString()]);
         }
         $dob = $request->string('dob')->toString();
+        $brief = $request->input('who') === 'discovery';
 
         $check = Validator::make($request->all(), [
             'name' => 'required|string|min:2|max:100',
             'email' => 'required|email|max:190',
             'phone' => 'required|digits_between:8,15',
-            'consent' => 'accepted',
-            'consent_data' => 'accepted',
+            'consent' => $brief ? 'nullable' : 'accepted',
+            'consent_data' => $brief ? 'nullable' : 'accepted',
             'format' => 'required|in:Video,Audio-only',
             'who' => 'required|string',
             'plan' => 'nullable|string',
@@ -65,7 +66,7 @@ class BookingApiController extends Controller
             'coupon' => 'nullable|string|max:30',
             'expected' => 'required|integer',
             'replace' => 'nullable|string|size:40',
-        ] + Intake::rules($dob), [
+        ] + Intake::rules($dob, $brief), [
             'name.*' => 'Please enter your full name.',
             'email.*' => 'Please enter a valid email address.',
             'phone.*' => 'Please enter a valid phone number.',
@@ -83,7 +84,7 @@ class BookingApiController extends Controller
         $order = $this->bookings->start($check->validated(), (string) $request->ip());
 
         if ($order->status === 'paid') { // online payments are off, or the call is free: nothing to pay here
-            return ['token' => $order->token, 'url' => 'booking/'.$order->token];
+            return ['token' => $order->token, 'url' => 'booking/'.$order->token.'/thank-you'];
         }
 
         return [
@@ -112,7 +113,7 @@ class BookingApiController extends Controller
 
         $order = $this->bookings->confirm($orderId, $paymentId) ?? throw new BookingException('Booking not found', 404);
 
-        return ['url' => 'booking/'.$order->token];
+        return ['url' => 'booking/'.$order->token.'/thank-you'];
     }
 
     /** Confirms bookings even if the client closes the tab right after paying. */

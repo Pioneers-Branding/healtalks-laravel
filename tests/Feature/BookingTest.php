@@ -55,6 +55,13 @@ class BookingTest extends TestCase
         $this->get("/booking.php?ref=$token")->assertRedirect("/booking/$token");
     }
 
+    public function test_enquiry_forms_post_to_formester(): void
+    {
+        foreach (['contact' => 'Contact message', 'join' => 'Therapist application', 'corporate-inquiry' => 'Corporate inquiry'] as $page => $name) {
+            $this->get("/$page")->assertOk()->assertSee('action="https://app.formester.com/forms/BqQcVxKlY/submissions" method="POST"', false)->assertSee('name="form_name" value="'.$name.'"', false);
+        }
+    }
+
     public function test_profiles_show_the_calendar_and_the_configured_fee(): void
     {
         foreach (config('healtalks.public.therapists') as $t) {
@@ -80,7 +87,7 @@ class BookingTest extends TestCase
 
         $r = $this->book(['plan' => 'p4', 'expected' => 5396])->assertOk()->assertJsonMissing(['order' => null]);
         $order = Order::firstWhere('token', $r['token']);
-        $this->assertSame("booking/$order->token", $r['url']);
+        $this->assertSame("booking/$order->token/thank-you", $r['url']);
         $this->assertSame('confirmed', $order->appointments()->sole()->status);
         $this->assertSame([3, null, null], [$order->sessionsLeft(), $order->paid_at, $order->razorpay_order_id]);
         $this->assertSame(today()->addDays(45)->toDateString(), $order->valid_until->toDateString());
@@ -288,6 +295,44 @@ class BookingTest extends TestCase
         $this->book($as(3))->assertStatus(409);
         $this->assertSame(2, Appointment::where('status', 'confirmed')->whereRelation('order', 'kind', 'discovery')->distinct()->count('therapist_slug'));
         $this->actingAs($this->staff('admin'))->get('/admin/payments')->assertOk()->assertDontSee('c1@example.com');
+    }
+
+    public function test_thank_you_page_matches_the_booking(): void
+    {
+        $pending = $this->book()->assertOk()['token'];
+        $this->get("/booking/$pending/thank-you")->assertRedirect("/booking/$pending"); // no thanks before the payment
+        $this->get('/booking/'.str_repeat('a', 40).'/thank-you')->assertNotFound();
+
+        $paid = $this->paid(['time' => '11:00', 'email' => 'p@example.com']);
+        $this->get("/booking/$paid->token/thank-you")->assertOk()->assertHeader('X-Robots-Tag', 'noindex')->assertSee('Asha Rao')->assertSee('Booking confirmed')->assertSee('(paid)')->assertDontSee('not been charged');
+        $paid->appointments()->update(['status' => 'released']);
+        $this->get("/booking/$paid->token/thank-you")->assertSee('choose a new time')->assertDontSee('Booking confirmed');
+
+        config(['healtalks.online_payments' => false]);
+        $due = $this->book(['time' => '12:00', 'email' => 'd@example.com', 'plan' => 'p4', 'expected' => 5396])->assertOk()['token'];
+        $this->get("/booking/$due/thank-you")->assertSee('not charged yet')->assertSee('3 more sessions');
+        $teen = $this->book($this->teen(['time' => '14:00', 'email' => 't@example.com']))->assertOk()['token'];
+        $this->get("/booking/$teen/thank-you")->assertSee('Booking request received')->assertDontSee('Booking confirmed')->assertDontSee(Order::firstWhere('token', $teen)->guardian_token);
+        $free = $this->book(['who' => 'discovery', 'plan' => 'discovery', 'expected' => 0, 'time' => '15:00', 'email' => 'f@example.com', 'phone' => '9333333333'])->assertOk()['token'];
+        $this->get("/booking/$free/thank-you")->assertSee('free Discovery Call')->assertDontSee('not been charged');
+    }
+
+    public function test_the_free_call_only_needs_the_clients_own_details(): void
+    {
+        $call = ['who' => 'discovery', 'plan' => 'discovery', 'expected' => 0, 'consent' => false, 'consent_data' => false, 'ec_name' => '', 'ec_relation' => '', 'ec_phone' => ''];
+        foreach (['name', 'dob', 'email', 'phone', 'city'] as $field) {
+            $this->book([$field => ''] + $call)->assertStatus(422);
+        }
+        $this->book(['dob' => today()->subYears(13)->toDateString()] + $call)->assertStatus(422);
+        $order = Order::firstWhere('token', $this->book($call)->assertOk()['token']);
+        $this->assertSame(['dob', 'city'], array_keys($order->intake));
+
+        $teen = Order::firstWhere('token', $this->book(['dob' => today()->subYears(15)->toDateString(), 'email' => 'teen@example.com', 'phone' => '9222222222', 'time' => '15:00'] + $call)->assertOk()['token']);
+        $this->assertNull($teen->guardian_token);
+        $this->assertSame('confirmed', $teen->appointments()->sole()->status);
+
+        $this->book(['who' => 'tanya-chadha', 'plan' => 'single', 'expected' => 1499, 'time' => '17:00'] + $call)->assertStatus(422); // a session still needs everything
+        $this->actingAs($this->staff('admin'))->get("/admin/clients/$order->id")->assertOk()->assertSee('Not asked for a free Discovery Call');
     }
 
     public function test_doctors_only_reach_their_own_data(): void
