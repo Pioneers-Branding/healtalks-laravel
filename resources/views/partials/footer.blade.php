@@ -17,8 +17,8 @@
         <p style="margin-top:14px;font-size:.92rem">Operated by S &amp; R Healtalks Psychological Services LLP &middot; India &middot; 100% Online Remote Care &amp; Training</p>
         <p style="margin-top:10px"><a href="mailto:hello@healtalks.co">hello@healtalks.co</a><br><a href="tel:+919702200633">+91 97022 00633</a></p>
         <div class="social">
-          <a href="https://www.facebook.com/healtalks/" aria-label="Facebook"><svg class="ic"><use href="#i-fb" /></svg></a>
-          <a href="https://www.instagram.com/healtalks" aria-label="Instagram"><svg class="ic"><use href="#i-ig" /></svg></a>
+          <a href="https://www.facebook.com/healtalks.co" aria-label="Facebook"><svg class="ic"><use href="#i-fb" /></svg></a>
+          <a href="https://www.instagram.com/healtalks.co" aria-label="Instagram"><svg class="ic"><use href="#i-ig" /></svg></a>
           <a href="https://www.linkedin.com/company/healtalks" aria-label="LinkedIn"><svg class="ic"><use href="#i-in" /></svg></a>
         </div>
       </div>

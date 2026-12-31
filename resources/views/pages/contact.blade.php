@@ -37,9 +37,9 @@
               <li><div><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-screen" /></svg></span><span><small>Where we are</small><b>100% online, across India</b></span></div></li>
             </ul>
             <div class="social" style="display:flex;gap:10px">
-              <a class="btn btn-ghost" href="https://www.instagram.com/healtalks" aria-label="Instagram"><svg class="ic"><use href="#i-ig" /></svg> Instagram</a>
+              <a class="btn btn-ghost" href="https://www.instagram.com/healtalks.co" aria-label="Instagram"><svg class="ic"><use href="#i-ig" /></svg> Instagram</a>
               <a class="btn btn-ghost" href="https://www.linkedin.com/company/healtalks" aria-label="LinkedIn"><svg class="ic"><use href="#i-in" /></svg> LinkedIn</a>
-              <a class="btn btn-ghost" href="https://www.facebook.com/healtalks/" aria-label="Facebook"><svg class="ic"><use href="#i-fb" /></svg> Facebook</a>
+              <a class="btn btn-ghost" href="https://www.facebook.com/healtalks.co" aria-label="Facebook"><svg class="ic"><use href="#i-fb" /></svg> Facebook</a>
             </div>
           </div>
           <form class="form reveal" id="contactForm" accept-charset="UTF-8" action="https://app.formester.com/forms/BqQcVxKlY/submissions" method="POST">
